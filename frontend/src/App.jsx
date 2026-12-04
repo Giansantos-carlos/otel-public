@@ -1,29 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
-import './index.css';
+import { gatewayUrl } from './otel-tracing';
 
-// When accessed via browser (port-forward), use localhost
-// When built in container, use environment variable
-const getApiGatewayUrl = () => {
-  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-    return 'http://localhost:3000';
-  }
-  return process.env.REACT_APP_API_GATEWAY_URL || 'http://api-gateway:3000';
-};
-
-const API_GATEWAY_URL = getApiGatewayUrl();
+const emptyOrderForm = { productId: '', quantity: 1, customerName: '' };
 
 function App() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [orderForm, setOrderForm] = useState({
-    productId: '',
-    quantity: 1,
-    customerName: '',
-  });
+  const [orderForm, setOrderForm] = useState(emptyOrderForm);
 
   useEffect(() => {
     loadProducts();
@@ -32,59 +21,51 @@ function App() {
 
   const loadProducts = async () => {
     try {
-      setLoading(true);
-      setError(null);
-      const response = await axios.get(`${API_GATEWAY_URL}/api/products`);
+      setLoadingProducts(true);
+      const response = await axios.get(`${gatewayUrl}/api/products`);
       setProducts(response.data);
     } catch (err) {
       setError(`Error loading products: ${err.message}`);
     } finally {
-      setLoading(false);
+      setLoadingProducts(false);
     }
   };
 
   const loadOrders = async () => {
     try {
-      setLoading(true);
-      setError(null);
-      const response = await axios.get(`${API_GATEWAY_URL}/api/orders`);
+      setLoadingOrders(true);
+      const response = await axios.get(`${gatewayUrl}/api/orders`);
       setOrders(response.data);
     } catch (err) {
       setError(`Error loading orders: ${err.message}`);
     } finally {
-      setLoading(false);
+      setLoadingOrders(false);
     }
   };
 
   const handleCreateOrder = async (e) => {
     e.preventDefault();
     try {
-      setLoading(true);
+      setSubmitting(true);
       setError(null);
       setSuccess(null);
 
-      const response = await axios.post(`${API_GATEWAY_URL}/api/orders`, orderForm);
-      
+      const response = await axios.post(`${gatewayUrl}/api/orders`, orderForm);
+
       setSuccess(`Order created successfully! ID: ${response.data.id}`);
-      setOrderForm({
-        productId: '',
-        quantity: 1,
-        customerName: '',
-      });
-      
-      // Reload orders
+      setOrderForm(emptyOrderForm);
       await loadOrders();
     } catch (err) {
       setError(`Error creating order: ${err.response?.data?.message || err.message}`);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   return (
     <div className="container">
       <div className="header">
-        <h1>🚀 OpenTelemetry Demo</h1>
+        <h1>🛰️ OpenTelemetry Demo</h1>
         <p>Distributed System with Traces and Observability</p>
       </div>
 
@@ -92,8 +73,8 @@ function App() {
       {success && <div className="success">{success}</div>}
 
       <div className="section">
-        <h2>📦 Products</h2>
-        {loading && products.length === 0 ? (
+        <h2>🏷️ Products</h2>
+        {loadingProducts ? (
           <div className="loading">Loading products...</div>
         ) : (
           <div className="products-grid">
@@ -109,7 +90,7 @@ function App() {
       </div>
 
       <div className="section">
-        <h2>🛒 Create New Order</h2>
+        <h2>🧾 Create New Order</h2>
         <form onSubmit={handleCreateOrder}>
           <div className="form-group">
             <label>Product:</label>
@@ -133,7 +114,7 @@ function App() {
               type="number"
               min="1"
               value={orderForm.quantity}
-              onChange={(e) => setOrderForm({ ...orderForm, quantity: parseInt(e.target.value) })}
+              onChange={(e) => setOrderForm({ ...orderForm, quantity: parseInt(e.target.value, 10) || 1 })}
               required
             />
           </div>
@@ -148,15 +129,15 @@ function App() {
             />
           </div>
 
-          <button type="submit" disabled={loading}>
-            {loading ? 'Creating...' : 'Create Order'}
+          <button type="submit" disabled={submitting}>
+            {submitting ? 'Creating...' : 'Create Order'}
           </button>
         </form>
       </div>
 
       <div className="section">
-        <h2>📋 Orders</h2>
-        {loading && orders.length === 0 ? (
+        <h2>📊 Orders</h2>
+        {loadingOrders ? (
           <div className="loading">Loading orders...</div>
         ) : orders.length === 0 ? (
           <div className="loading">No orders found</div>
@@ -190,4 +171,3 @@ function App() {
 }
 
 export default App;
-

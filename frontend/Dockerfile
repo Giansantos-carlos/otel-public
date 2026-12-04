@@ -1,4 +1,4 @@
-FROM node:18-alpine as build
+FROM node:18-alpine AS build
 
 WORKDIR /app
 
@@ -10,9 +10,8 @@ RUN npm run build
 
 FROM nginx:alpine
 
-COPY --from=build /app/build /usr/share/nginx/html
+COPY --from=build /app/dist /usr/share/nginx/html
 
-# Configurar nginx para SPA
 RUN echo 'server { \
     listen 3003; \
     server_name _; \
@@ -27,4 +26,3 @@ RUN echo 'server { \
 EXPOSE 3003
 
 CMD ["nginx", "-g", "daemon off;"]
-
