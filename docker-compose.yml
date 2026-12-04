@@ -1,0 +1,76 @@
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.57.0
+    container_name: otel-jaeger
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686"
+
+  otel-collector:
+    image: otel/opentelemetry-collector:latest
+    container_name: otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.local.yaml:/etc/otel-collector-config.yaml
+    depends_on:
+      - jaeger
+
+  api-products:
+    build:
+      context: .
+      dockerfile: api-products/Dockerfile
+    container_name: otel-api-products
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+    depends_on:
+      - otel-collector
+
+  api-loyalty:
+    build:
+      context: .
+      dockerfile: api-loyalty/Dockerfile
+    container_name: otel-api-loyalty
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+    depends_on:
+      - otel-collector
+
+  api-orders:
+    build:
+      context: .
+      dockerfile: api-orders/Dockerfile
+    container_name: otel-api-orders
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+      - LOYALTY_SERVICE=http://api-loyalty:3004
+    depends_on:
+      - otel-collector
+      - api-loyalty
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: otel-api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+      - OTEL_EXPORTER_OTLP_ENDPOINT_INTERNAL=http://otel-collector:4318/v1/traces
+      - PRODUCTS_SERVICE=http://api-products:3001
+      - ORDERS_SERVICE=http://api-orders:3002
+    depends_on:
+      - otel-collector
+      - api-products
+      - api-orders
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: otel-frontend
+    ports:
+      - "3003:3003"
+    depends_on:
+      - api-gateway
